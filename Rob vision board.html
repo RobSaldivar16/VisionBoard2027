@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mi vision board 2027</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;700&family=Karla:wght@400;600&display=swap">
+<style>
+:root{--bg:#e9efe9;--ink:#17332c;--soft:#4c665e;--card:#fff;--line:#c5d2ca;--accent:#c2452d}
+@media (prefers-color-scheme:dark){:root{--bg:#10211d;--ink:#eaf2ec;--soft:#a9c0b6;--card:#1a312b;--line:#33504a;--accent:#f0876f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Karla,sans-serif}
+main,header{max-width:1180px;margin:auto;padding:0 20px}
+header{padding-top:44px;padding-bottom:24px}
+h1{font:700 clamp(2.3rem,7vw,4.4rem)/1.02 Fraunces,serif;margin:0 0 12px;text-wrap:balance}
+header p{margin:0;color:var(--soft)}
+.bar{height:10px;border-radius:9px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .5s}
+header .bar{margin:16px 0 22px}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+button,.file{font:600 1rem Karla,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:9px 16px;cursor:pointer}
+button[aria-pressed=true],.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#board{columns:3 290px;column-gap:18px;padding-top:8px;padding-bottom:60px}
+.goal{break-inside:avoid;background:var(--card);border-radius:14px;overflow:hidden;margin:0 0 18px;border:1px solid var(--line)}
+.pic{height:170px;display:grid;place-items:center;font-size:4.4rem;background-size:cover;background-position:center}
+.goal:nth-child(3n+1) .pic{height:230px}
+.body{padding:16px 18px 18px}
+.cat{color:var(--soft);font-size:.92rem}
+h2{font:500 1.5rem/1.2 Fraunces,serif;margin:2px 0 8px;overflow-wrap:anywhere}
+.body p{margin:0 0 12px;overflow-wrap:anywhere}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.done .pic{box-shadow:inset 0 0 0 6px var(--accent)}
+.edit{padding:5px 12px;font-size:.92rem}
+dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(460px,92vw);padding:24px}
+dialog::backdrop{background:#0009}
+label{display:block;margin-bottom:12px;font-weight:600}
+input:not([type=range]),textarea{display:block;width:100%;font:inherit;font-weight:400;padding:9px;margin-top:4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#msg{min-height:1.5em;margin-top:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mi vision board 2027</h1>
+  <p id="sum"></p>
+  <div class="bar"><i id="total"></i></div>
+  <div class="tools" id="filters"></div>
+  <div class="tools" style="margin-top:12px">
+    <button class="main" id="add">Agregar meta</button>
+    <button id="export">Descargar metas.json</button>
+  </div>
+  <p id="msg" role="status"></p>
+</header>
+<main id="board"></main>
+
+<dialog id="dlg"><form id="form">
+  <label>Meta<input name="titulo" required maxlength="80"></label>
+  <label>Categoría<input name="categoria" required maxlength="30"></label>
+  <label>Por qué o cómo<textarea name="nota" rows="2" maxlength="240"></textarea></label>
+  <label>Emoji<input name="emoji" maxlength="8"></label>
+  <label>Foto (opcional)<input name="foto" type="file" accept="image/*"></label>
+  <div class="tools">
+    <button class="main">Guardar</button>
+    <button type="button" id="cancel">Cancelar</button>
+    <button type="button" id="nopic">Quitar foto</button>
+    <button type="button" id="del">Eliminar meta</button>
+  </div>
+</form></dialog>
+
+<script>
+const KEY='vision-board-2027', $=id=>document.getElementById(id);
+const EJEMPLOS=[
+ {titulo:'Hacer un viaje especial',categoria:'Viajes',nota:'Elegir destino, fecha y presupuesto.',emoji:'✈️',avance:0},
+ {titulo:'Moverme tres veces por semana',categoria:'Salud',nota:'Caminar, nadar o bailar.',emoji:'🏃',avance:0},
+ {titulo:'Crear un fondo de ahorro',categoria:'Finanzas',nota:'Apartar una cantidad fija cada mes.',emoji:'🌱',avance:0},
+ {titulo:'Leer 12 libros',categoria:'Aprendizaje',nota:'Uno por mes.',emoji:'📚',avance:0},
+ {titulo:'Más tiempo con mi familia',categoria:'Familia',nota:'Una tarde a la semana sin pantallas.',emoji:'🏡',avance:0},
+ {titulo:'Terminar un proyecto personal',categoria:'Proyectos',nota:'Dividirlo en pasos pequeños.',emoji:'🎨',avance:0}];
+const COLORES=['#f4b183','#8fc1b5','#f2d06b','#9db7e0','#e7a3b0','#b9cf8a'];
+let metas=[],filtro='Todas',actual=-1,quitar=false;
+
+function guardar(){try{localStorage.setItem(KEY,JSON.stringify(metas));$('msg').textContent=''}
+ catch(e){$('msg').textContent='No se pudo guardar en este navegador. Descargue metas.json para no perder los cambios.'}}
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function resumen(){const n=metas.length,p=n?Math.round(metas.reduce((s,m)=>s+m.avance,0)/n):0;
+ $('sum').textContent=`${metas.filter(m=>m.avance===100).length} de ${n} metas cumplidas, ${p}% de avance total`;$('total').style.width=p+'%'}
+function pintar(){
+ const cats=['Todas',...new Set(metas.map(m=>m.categoria))];if(!cats.includes(filtro))filtro='Todas';
+ $('filters').replaceChildren(...cats.map(c=>{const b=el('button','',c);b.setAttribute('aria-pressed',c===filtro);b.onclick=()=>{filtro=c;pintar()};return b}));
+ $('board').replaceChildren(...metas.map((m,i)=>{
+  if(filtro!=='Todas'&&m.categoria!==filtro)return null;
+  const g=el('article','goal'+(m.avance===100?' done':'')),pic=el('div','pic',m.imagen?'':m.emoji||'⭐'),b=el('div','body');
+  if(m.imagen)pic.style.backgroundImage=`url(${JSON.stringify(m.imagen)})`;else pic.style.backgroundColor=COLORES[i%6];
+  const r=el('input');r.type='range';r.min=0;r.max=100;r.step=5;r.value=m.avance;r.setAttribute('aria-label','Avance de '+m.titulo);
+  const row=el('div','row'),pct=el('span','',m.avance===100?'¡Cumplida!':m.avance+'%'),ed=el('button','edit','Editar');
+  r.oninput=()=>{m.avance=+r.value;pct.textContent=m.avance===100?'¡Cumplida!':m.avance+'%';g.classList.toggle('done',m.avance===100);resumen()};
+  r.onchange=guardar;ed.onclick=()=>abrir(i);row.append(pct,ed);
+  b.append(el('div','cat',m.categoria),el('h2','',m.titulo),el('p','',m.nota),r,row);g.append(pic,b);return g}).filter(Boolean));
+ resumen()}
+function abrir(i){actual=i;quitar=false;const f=$('form'),m=metas[i]||{};f.reset();
+ for(const k of['titulo','categoria','nota','emoji'])f.elements[k].value=m[k]||'';
+ $('del').hidden=i<0;$('nopic').hidden=!m.imagen;$('dlg').showModal()}
+async function reducir(file){const im=await createImageBitmap(file),s=Math.min(1,800/Math.max(im.width,im.height)),c=el('canvas');
+ c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.75)}
+$('form').onsubmit=async e=>{e.preventDefault();const f=e.target.elements,m={...(metas[actual]||{avance:0})};
+ for(const k of['titulo','categoria','nota','emoji'])m[k]=f[k].value.trim();
+ if(quitar)delete m.imagen;let err='';
+ if(f.foto.files[0])try{m.imagen=await reducir(f.foto.files[0])}catch(x){err='No se pudo leer esa foto. Pruebe con JPG o PNG.'}
+ if(actual<0)metas.push(m);else metas[actual]=m;$('dlg').close();guardar();pintar();if(err)$('msg').textContent=err};
+$('add').onclick=()=>abrir(-1);$('cancel').onclick=()=>$('dlg').close();
+$('nopic').onclick=()=>{quitar=true;$('nopic').hidden=true};
+$('del').onclick=()=>{if(confirm('¿Eliminar esta meta?')){metas.splice(actual,1);$('dlg').close();guardar();pintar()}};
+$('export').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(metas,null,2)],{type:'application/json'}));a.download='metas.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+(async()=>{let d;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+ if(!Array.isArray(d))try{const r=await fetch('metas.json');if(r.ok)d=await r.json()}catch(e){}
+ metas=Array.isArray(d)?d:EJEMPLOS;pintar()})();
+</script>
+</body>
+</html>
